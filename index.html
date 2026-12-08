@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Red Riding Hood Words</title>
+<meta name="claude:search" content="A pixel-art forest vocabulary game for Korean words with Mongolian meanings from the Little Red Riding Hood story. The player picks flashcards plus fill-in-the-blank or flashcards plus multiple choice, and goes through every word in random order while a little red-hooded girl walks toward grandma's house and a wolf follows behind. It resembles a flashcard quiz app styled like a retro video game.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful storybook arcade, warm and encouraging, in Mongolian
+   IDEA: a walk along the forest path to grandma's house; every word is a step
+   PICTURE: pixel forest strip with Red, the wolf behind her, grandma's house ahead
+   COLOUR and TYPE: forest green field, hood red accent, path tan; Jua for Korean, Nunito for Mongolian
+   LAYOUT: modest title, path strip, then one big game card in a single column */
+:root{color-scheme:light dark;--bg:light-dark(#2f6b3f,#0e2216);--bg2:light-dark(#255834,#0a1a10);--card:light-dark(#ffffff,#18301f);--ink:light-dark(#22301f,#f1eadb);--mute:light-dark(#5f6d5a,#a9b8a2);--line:light-dark(#d9e2d3,#2f4a37);--red:#d7263d;--red2:light-dark(#fde3e6,#4a1820);--ok:light-dark(#1f8a4c,#4fd08a);--okbg:light-dark(#dff5e7,#163d27);--path:#e7c27d;--soft:light-dark(#f3f6ef,#21402b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.ko{font-family:Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--path);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:860px;margin:0 auto;padding:20px max(4vw,16px) 6px;display:flex;align-items:center;gap:12px;color:#fff8ec}
+header h1{margin:0;font-size:clamp(26px,4.5vw,38px);line-height:1.05;flex:1;text-wrap:balance}
+header h1 small{display:block;font:800 15px/1.3 Nunito,sans-serif;opacity:.85;margin-top:4px}
+.ic{background:rgba(255,255,255,.14);color:#fff8ec;padding:0 14px;font-weight:800;font-size:14px}
+</style>
+<header>
+  <h1 class="ko">빨간 모자 단어 숲길<small>Улаан малгайт · бүх үгс, санамсаргүй дарааллаар</small></h1>
+  <button class="ic" id="snd" aria-pressed="true">Дуу: асаалттай</button>
+  <button class="ic" id="menuBtn">Цэс</button>
+</header>
+
+<style>
+.scene{max-width:860px;margin:6px auto 0;padding:0 max(4vw,16px)}
+.strip{position:relative;height:150px;border-radius:16px 16px 0 0;overflow:hidden;background:linear-gradient(light-dark(#bfe6f2,#14233a),light-dark(#e3f4d6,#1d3527) 70%)}
+.trees{position:absolute;left:0;right:0;bottom:34px;height:84px;display:flex;justify-content:space-around;align-items:flex-end;opacity:.9}
+.trees svg{height:var(--h,70px);width:auto}
+.ground{position:absolute;left:0;right:0;bottom:0;height:38px;background:light-dark(#5a9b4a,#25472c)}
+.road{position:absolute;left:0;right:0;bottom:10px;height:16px;background:var(--path);box-shadow:inset 0 -4px 0 rgba(0,0,0,.12)}
+.spr{position:absolute;bottom:16px;transition:left .6s steps(6);image-rendering:pixelated}
+.spr svg{display:block;height:100%;width:auto}
+#red{height:52px;z-index:3}#wolf{height:40px;z-index:2}#house{height:70px;right:6px;left:auto;bottom:18px}
+#red.hop svg{animation:hop .35s steps(3)}
+#wolf.lunge svg{animation:shake .5s steps(4)}
+@keyframes hop{50%{transform:translateY(-10px)}}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.hud{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 14px;background:var(--bg2);color:#fff8ec;border-radius:0 0 16px 16px;font-size:14px}
+.hud b{font-size:17px;font-variant-numeric:tabular-nums}
+.hud .meter{flex:1 1 160px;align-self:center;height:10px;background:rgba(255,255,255,.16);border-radius:6px;overflow:hidden}
+.hud .meter i{display:block;height:100%;background:var(--path);width:0;transition:width .5s}
+</style>
+<section class="scene" aria-label="Явц">
+  <div class="strip" id="strip">
+    <div class="trees" id="trees"></div>
+    <div class="ground"></div><div class="road"></div>
+    <div class="spr" id="house"></div>
+    <div class="spr" id="wolf" title="Чоно"></div>
+    <div class="spr" id="red" title="Улаан малгайт"></div>
+  </div>
+  <div class="hud">
+    <span>Үг <b id="hDone">0</b>/<b id="hTot">0</b></span>
+    <span>Оноо <b id="hScore">0</b></span>
+    <span>Цуврал <b id="hStreak">0</b></span>
+    <span>Алим <b id="hApple">0</b></span>
+    <span class="meter" aria-hidden="true"><i id="hBar"></i></span>
+  </div>
+</section>
+
+<style>
+main{max-width:860px;margin:0 auto;padding:18px max(4vw,16px) 48px}
+.card{background:var(--card);border-radius:20px;padding:clamp(18px,4vw,34px);box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.card h2{margin:0 0 6px;font-size:clamp(24px,3.6vw,32px);line-height:1.1}
+.lead{color:var(--mute);margin:0 0 18px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.mode{text-align:left;background:var(--soft);border:3px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:6px}
+.mode:hover{border-color:var(--red)}
+.mode .t{font:900 20px/1.2 Nunito,sans-serif}.mode .d{color:var(--mute);font-size:15px}
+.mode .x{color:var(--red);font-family:Jua,sans-serif;font-size:15px}
+.opts{display:flex;flex-wrap:wrap;gap:16px 28px;margin:20px 0 4px}
+.opts fieldset{border:0;padding:0;margin:0}.opts legend{font-weight:900;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{background:var(--soft);border:2px solid var(--line);padding:0 14px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.cont{margin-top:18px;padding:14px;border-radius:14px;background:var(--red2);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.btn{background:var(--red);color:#fff;padding:0 22px;font-weight:900;box-shadow:0 4px 0 #8f1526}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #8f1526}
+.btn2{background:var(--soft);border:2px solid var(--line);padding:0 18px;font-weight:800}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mute);font-size:14px;margin-bottom:14px;flex-wrap:wrap}
+.tag{background:var(--red2);color:var(--red);padding:2px 10px;border-radius:99px;font-weight:900;font-size:13px}
+.flip{width:100%;perspective:1000px;background:none;padding:0;display:block}
+.inner{position:relative;min-height:240px;transition:transform .5s;transform-style:preserve-3d}
+.flip.on .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;backface-visibility:hidden;border:3px dashed var(--line);background:var(--soft)}
+.face.back{transform:rotateY(180deg);background:var(--okbg);border-style:solid;border-color:var(--ok)}
+.big{font-size:clamp(38px,8vw,58px);line-height:1.1;text-align:center;overflow-wrap:anywhere}
+.mn{font:900 clamp(22px,4vw,30px)/1.25 Nunito,sans-serif;text-align:center}
+.brk{font-size:15px;color:var(--mute);text-align:center}
+.hint{font-size:13px;color:var(--mute)}
+.row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.row .btn{flex:1}
+.q{text-align:center;padding:10px 0 18px}
+.q .lab{color:var(--mute);font-size:14px;margin-bottom:6px}
+.ch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.ch button{background:var(--soft);border:3px solid var(--line);padding:12px 14px;text-align:left;display:flex;gap:10px;align-items:center;font-size:18px;font-weight:800}
+.ch button .k{flex:none;width:28px;height:28px;border-radius:8px;background:var(--card);display:grid;place-items:center;font-size:14px;color:var(--mute)}
+.ch button.ko{font-size:24px}
+.ch button.good{border-color:var(--ok);background:var(--okbg)}
+.ch button.bad{border-color:var(--red);background:var(--red2)}
+.ch button:disabled{cursor:default}
+.tiles{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.tl{min-width:52px;height:60px;padding:0 6px;border-radius:12px;display:grid;place-items:center;font-size:34px;background:var(--soft);border:3px solid var(--line)}
+.tl.h{border-style:dashed;color:light-dark(#b9c2b3,#5d7563);border-color:var(--red)}
+.tl.p{background:none;border:0;min-width:0;font-size:22px;padding:0 2px}
+.fill{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.fill input{flex:1 1 220px;font:400 26px Jua,sans-serif;padding:8px 14px;border-radius:12px;border:3px solid var(--line);background:var(--soft);color:var(--ink);min-height:54px}
+.fb{margin-top:16px;padding:14px 16px;border-radius:14px;font-weight:800}
+.fb.good{background:var(--okbg);color:var(--ok)}.fb.bad{background:var(--red2);color:var(--red)}
+.fb .ans{color:var(--ink);font-weight:700;margin-top:4px}
+.fb .ans .ko{font-size:24px}
+.wolfmsg{margin-top:10px;padding:10px 14px;border-radius:12px;background:#2b2b2b;color:#fff;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0}
+.stats div{background:var(--soft);border-radius:14px;padding:12px}.stats b{display:block;font-size:28px;font-variant-numeric:tabular-nums}
+.miss{list-style:none;padding:0;margin:8px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:6px}
+.miss li{background:var(--soft);border-radius:10px;padding:8px 12px;display:flex;justify-content:space-between;gap:10px}
+.miss .ko{font-size:20px}.miss small{color:var(--mute);text-align:right}
+.kbd{color:var(--mute);font-size:13px;margin-top:14px}
+.sample{color:#fff8ec;opacity:.75;font-size:13px;text-align:center;margin-top:16px}
+</style>
+<main><div class="card" id="panel" aria-live="polite"></div>
+<p class="sample">Үгс таны «Red Riding Hood Vocabulary» жагсаалтаас. Явц энэ хөтөч дээр хадгалагдана.</p></main>
+
+<script>
+{
+const W=[{"n":1,"k":"어느","m":"Аль (Нэгэн)"},{"n":2,"k":"작다 (작은)","m":"жижиг байх"},{"n":3,"k":"마을","m":"тосгон"},{"n":4,"k":"여자","m":"эмэгтэй хүн"},{"n":5,"k":"아이","m":"хүүхэд"},{"n":6,"k":"살다","m":"амьдрах"},{"n":7,"k":"그런데","m":"тэгсэн чинь"},{"n":8,"k":"건너편","m":"эсрэг тал","b":"건너 (эсрэг) + 편 (тал)"},{"n":9,"k":"숲","m":"ой"},{"n":10,"k":"혼자","m":"ганцаар","b":"혼 (ганц) + 자 (хүн)"},{"n":11,"k":"할머니","m":"эмээ"},{"n":12,"k":"생일","m":"төрсөн өдөр","b":"생 (төрсөн) + 일 (өдөр)"},{"n":13,"k":"선물","m":"бэлэг"},{"n":14,"k":"모자","m":"малгай"},{"n":15,"k":"달리다","m":"залгагдах"},{"n":16,"k":"빨간","m":"улаан"},{"n":17,"k":"망토","m":"нөмрөг"},{"n":18,"k":"만들다","m":"бүтээх"},{"n":19,"k":"주다","m":"өгөх"},{"n":20,"k":"받다","m":"авах"},{"n":21,"k":"무척","m":"маш"},{"n":22,"k":"기뻐하다","m":"баярлах"},{"n":23,"k":"나한테","m":"надад"},{"n":24,"k":"딱","m":"яг"},{"n":25,"k":"맞다","m":"таарах, нийцэх"},{"n":26,"k":"언제","m":"хэзээ"},{"n":27,"k":"걸치다","m":"тохох, нөмрөх"},{"n":28,"k":"쓰다","m":"хэрэглэх, бичих"},{"n":29,"k":"다니다","m":"явах(давтамжтай)"},{"n":30,"k":"불리다","m":"дуудагдах, нэрлэгдэх"},{"n":31,"k":"부르다","m":"дуудах, нэрлэх"},{"n":32,"k":"가다","m":"явах, очих"},{"n":33,"k":"상냥하다","m":"эелдэг байх найрсаг байх"},{"n":34,"k":"웃다","m":"инээх"},{"n":35,"k":"따다","m":"түүх(голыг нь тасдах)"},{"n":36,"k":"날","m":"өдөр"},{"n":37,"k":"밝다","m":"гэрэлтэй байх"},{"n":38,"k":"때","m":"үед"},{"n":39,"k":"집","m":"гэр"},{"n":40,"k":"돌아오다","m":"буцаж ирэх эргэж ирэх"},{"n":41,"k":"오다","m":"ирэх"},{"n":42,"k":"꽃","m":"цэцэг"},{"n":43,"k":"방","m":"өрөө"},{"n":44,"k":"꽂다","m":"зоох"},{"n":45,"k":"두다","m":"үлдээх"},{"n":46,"k":"양","m":"хонь"},{"n":47,"k":"말","m":"морь"},{"n":48,"k":"닭","m":"тахиа"},{"n":49,"k":"동물","m":"амьтан","b":"동 (хөдлөх) + 물 (эд зүйл)"},{"n":50,"k":"좋아하다","m":"дуртай байх"},{"n":51,"k":"좋다","m":"гоё байх сайн байх"},{"n":52,"k":"주머니","m":"карма, халаас"},{"n":53,"k":"먹다","m":"идэх"},{"n":54,"k":"당근","m":"лууван"},{"n":55,"k":"각설탕","m":"ёотон","b":"각 (өнцөг) + 설탕 (сахар)"},{"n":56,"k":"빵부스러기","m":"талхны үйрмэг"},{"n":57,"k":"넣다","m":"юмны дотор хийх,оруулах"},{"n":58,"k":"놓다","m":"юмны дээр доор тавих"},{"n":59,"k":"많이","m":"их"},{"n":60,"k":"것","m":"зүйл"},{"n":61,"k":"아주","m":"маш"},{"n":62,"k":"말하다","m":"яриа хийх, ярилцах"},{"n":63,"k":"둘이","m":"хоёул"},{"n":64,"k":"둘이서","m":"хоёулаа"},{"n":65,"k":"혼자서","m":"ганцаараа"},{"n":66,"k":"건너다","m":"гатлах, хөндлөн гарах"},{"n":67,"k":"그래서","m":"тийм учраас"},{"n":68,"k":"목장","m":"ферм (малын)"},{"n":69,"k":"농장","m":"ферм (газар тариалангийн)"},{"n":70,"k":"가끔씩","m":"заримдаа"},{"n":71,"k":"나를","m":"намайг"},{"n":72,"k":"들판","m":"хээр тал","b":"들 (зэрлэг) + 판 (хавтгай)"},{"n":73,"k":"돌다","m":"эргэх тойрох"},{"n":74,"k":"살그머니","m":"сэмхэнээр"},{"n":75,"k":"귀엽다","m":"өхөөрдөм бх"},{"n":76,"k":"같은","m":"ижилхэн"},{"n":77,"k":"감기","m":"ханиад"},{"n":78,"k":"걸다","m":"тохох гогдох өлгөх"},{"n":79,"k":"병문안","m":"эргэлт","b":"병 (өвчин) + 문 (асуу) + 안 (мэнд)"},{"n":80,"k":"좀, 조금","m":"жаахан","a":["좀","조금"]},{"n":81,"k":"다녀오다","m":"яваад ирэх, очоод буцаж ирэх"},{"n":82,"k":"딸기","m":"гүзээлзгэнэ"},{"n":83,"k":"금방","m":"гялс"},{"n":84,"k":"낫다","m":"эдгэрэх сайжрах"},{"n":85,"k":"잼","m":"jam"},{"n":86,"k":"버터","m":"butter"},{"n":87,"k":"바구니","m":"basket"},{"n":88,"k":"속","m":"inside"},{"n":89,"k":"위험하다","m":"аюултай бх"},{"n":90,"k":"곧","m":"удалгүй"},{"n":91,"k":"곧장","m":"шууд"},{"n":92,"k":"손가락","m":"хуруу"},{"n":93,"k":"약속","m":"тохиролцоо"},{"n":94,"k":"또","m":"дахиад"},{"n":95,"k":"인사","m":"мэнд"},{"n":96,"k":"인사하다","m":"мэндлэх"},{"n":97,"k":"큰","m":"том"},{"n":98,"k":"예쁘다","m":"хөөрхөн бх"},{"n":99,"k":"일하다","m":"ажиллах"},{"n":100,"k":"걷다","m":"алхах, явган явах"},{"n":101,"k":"되다","m":"болох"},{"n":102,"k":"기분","m":"сэтгэл санаа"},{"n":103,"k":"나무","m":"мод"},{"n":104,"k":"나무꾼","m":"модчин"},{"n":105,"k":"나뭇가지","m":"модны мөчир"},{"n":106,"k":"햇살","m":"нарны туяа","b":"해 (нар) + 살 (туяа)"},{"n":107,"k":"반짝거리다","m":"гялалзах гялтганах"},{"n":108,"k":"길가","m":"замын хажуу"},{"n":109,"k":"호숫가","m":"нуурын эрэг"},{"n":110,"k":"강가","m":"голын эрэг"},{"n":111,"k":"아름다운","m":"үзэсгэлэнтэй"},{"n":112,"k":"피다","m":"дэлгэрэх цэцэглэх"},{"n":113,"k":"잊다","m":"мартах"},{"n":114,"k":"노리다","m":"онилох"},{"n":115,"k":"노려보다","m":"онилж харах"},{"n":116,"k":"삼키다","m":"залгих"},{"n":117,"k":"잡다","m":"барих"},{"n":118,"k":"참다","m":"тэвчих"},{"n":119,"k":"가깝다","m":"ойрхон бх"},{"n":120,"k":"곳","m":"газар"},{"n":121,"k":"조심","m":"болгоомж"},{"n":122,"k":"생각","m":"бодол санаа"},{"n":123,"k":"뜨다","m":"хөөрөх"},{"n":124,"k":"오르다","m":"дээшлэх"},{"n":125,"k":"말을 걸다","m":"яриа өдөх"},{"n":126,"k":"꼬마","m":"Жаахан хүүхэд, амьтан"},{"n":127,"k":"아가씨","m":"залуу бүсгүй(гэрлээгүй)"},{"n":128,"k":"참","m":"үнэхээр"},{"n":129,"k":"쪽","m":"зүг чиглэл"},{"n":130,"k":"훨씬","m":"хамаагүй, хамаагүй дээр"},{"n":131,"k":"더","m":"илүү"},{"n":132,"k":"그럼","m":"тэгвэл"},{"n":133,"k":"내기하다","m":"мөрийцөх"},{"n":134,"k":"내기","m":"мөрий"},{"n":135,"k":"내다","m":"өгөх, гаргах, тавих"},{"n":136,"k":"고개","m":"толгой хэсэг"},{"n":137,"k":"끄덕이다","m":"толгой дохих"},{"n":138,"k":"부지런하다","m":"хичээнгүй, идэвхтэй бх"},{"n":139,"k":"불룩하다","m":"товойх цүлхийх"},{"n":140,"k":"부풀다","m":"хөөх, томрох"},{"n":141,"k":"보이다","m":"харагдах"},{"n":142,"k":"덕분","m":"ач тус"},{"n":143,"k":"심부름","m":"зараал"},{"n":144,"k":"팔다","m":"зарах худалдаалах"},{"n":145,"k":"한눈을 팔다","m":"анхаарлаа сарниулах"},{"n":146,"k":"지키다","m":"хамгаалах"},{"n":147,"k":"절대로","m":"хэзээ ч"},{"n":148,"k":"속다","m":"хууртах"},{"n":149,"k":"속이다","m":"хуурах"},{"n":150,"k":"달리다","m":"давхих"},{"n":151,"k":"이기다","m":"ялах"},{"n":152,"k":"뻔하다","m":"илт, тодорхой бх"},{"n":153,"k":"-ㄹ/을 뻔하다","m":"тэгэх шахах","a":["ㄹ뻔하다","을뻔하다","ㄹ을뻔하다"]},{"n":154,"k":"이제","m":"одоо (одооноос эхлээд)"},{"n":155,"k":"사이","m":"зай, хооронд"},{"n":156,"k":"이르다","m":"хүрэх очих"},{"n":157,"k":"두드리다","m":"тогших"},{"n":158,"k":"흉내 내다","m":"дуурайж гаргах"},{"n":159,"k":"가져오다","m":"авчрах"},{"n":160,"k":"가지다","m":"эзэмших, өөртөө авах"},{"n":161,"k":"열다","m":"нээх онгойлгох"},{"n":162,"k":"열리다","m":"нээгдэх онгойх"},{"n":163,"k":"열려 있다","m":"онгорхой, нээлттэй бх"},{"n":164,"k":"뛰다","m":"үсрэх гүйх"},{"n":165,"k":"정말","m":"үнэхээр"},{"n":166,"k":"들다","m":"орох"},{"n":167,"k":"들어가다","m":"дотогш орох, орж одох"},{"n":168,"k":"치다","m":"цохих"},{"n":169,"k":"소리치다","m":"чарлах"},{"n":170,"k":"틈","m":"зай"},{"n":171,"k":"귀","m":"чих"},{"n":172,"k":"감추다","m":"нуух далдлах"},{"n":173,"k":"둥근","m":"дугариг, бөөрөнхий"},{"n":174,"k":"안경","m":"нүдний шил","b":"안 (нүд) + 경 (шил)"},{"n":175,"k":"침대","m":"ор"},{"n":176,"k":"이불","m":"хөнжил"},{"n":177,"k":"땀","m":"хөлс"},{"n":178,"k":"흘리다","m":"урсгах асгаруулах"},{"n":179,"k":"눕다","m":"хэвтэх"},{"n":180,"k":"하지만","m":"гэвч"},{"n":181,"k":"기다리다","m":"хүлээх"},{"n":182,"k":"나타나다","m":"гарч ирэх"},{"n":183,"k":"더 이상","m":"цаашид, үүнээс илүү"},{"n":184,"k":"하마터면 + үйл үг + 뻔하다","m":"-чих шахсан, дөхсөн"},{"n":185,"k":"소리를 지르다","m":"хашгирах"},{"n":186,"k":"들리다","m":"сонсогдох"},{"n":187,"k":"떨리다","m":"чичрэх"},{"n":188,"k":"버리다","m":"хаях"},{"n":189,"k":"잊어버리다","m":"мартаад хаях"},{"n":190,"k":"아직","m":"одоо (одоог хүртэлх)"},{"n":191,"k":"아직까지","m":"одоог хүртэл"},{"n":192,"k":"아프다","m":"өвдөх"},{"n":193,"k":"물통","m":"усны сав","b":"물 (ус) + 통 (сав)"},{"n":194,"k":"이상하다","m":"хэвийн бус бх"},{"n":195,"k":"움직이다","m":"хөдлөх"},{"n":196,"k":"곁","m":"хажуу дэргэд"},{"n":197,"k":"다가가다","m":"дөхөж очих"},{"n":198,"k":"놀라다","m":"гайхах цочих"},{"n":199,"k":"외치다","m":"орилох"},{"n":200,"k":"이렇게","m":"ийм"},{"n":201,"k":"그렇게","m":"тийм"},{"n":202,"k":"저렇게","m":"тэр тийм"},{"n":203,"k":"깨닫다","m":"ухаарах, ойлгох"},{"n":204,"k":"그제서야","m":"тэр үед л, тэгэж байж л"},{"n":205,"k":"이제서야","m":"одоо л"},{"n":206,"k":"그때서야","m":"тэр үед сая л"},{"n":207,"k":"얼굴","m":"царай"},{"n":208,"k":"벌떡","m":"огцом"},{"n":209,"k":"일어나다","m":"босох"},{"n":210,"k":"배","m":"гэдэс"},{"n":211,"k":"부르다","m":"дүүрэх цадах"},{"n":212,"k":"시끄럽다","m":"чимээ шуугиантай бх"},{"n":213,"k":"코를 골다","m":"хурхирах"},{"n":214,"k":"잠","m":"нойр"},{"n":215,"k":"주위","m":"эргэн тойрон"},{"n":216,"k":"지나가다","m":"өнгөрч явах"},{"n":217,"k":"사냥","m":"ан"},{"n":218,"k":"사냥꾼","m":"анчин"},{"n":219,"k":"걱정","m":"санаа зовнил"},{"n":220,"k":"들여다 보다","m":"дотогш өнгийх, шагайж харах"},{"n":221,"k":"무엇","m":"юу"},{"n":222,"k":"무엇인가","m":"ямар нэгэн зүйл"}];
+const N=W.length;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>String(s).replace(/[^가-힣ㄱ-ㆎ]/g,'');
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const isSyl=c=>c>='가'&&c<='힣';
+const cho=c=>CHO[Math.floor((c.charCodeAt(0)-0xAC00)/588)];
+W.forEach(w=>{w.acc=w.a?w.a.slice():[norm(w.k)]});
+const accept=i=>{const s=new Set();W.forEach(w=>{if(w===W[i]||w.m===W[i].m)w.acc.forEach(x=>s.add(x))});return s};
+
+/* pixel sprites */
+const PAL={R:'#d7263d',r:'#9e1a2c',S:'#f6c9a0',K:'#2a1d1a',W:'#ffffff',B:'#6b3e1f',G:'#7d7f8a',g:'#5b5d68',L:'#c9cbd3',N:'#1b1b1b',D:'#3a3b44',T:'#3f8f43',t:'#2c6b31',n:'#7a4a24',C:'#b5402f',Y:'#f2d39a',w:'#9fd3f0',d:'#6b3e1f',A:'#e0303f',a:'#4caf50'};
+const px=(m)=>{const rows=m.trim().split('\n').map(r=>r.trim());const h=rows.length,w=rows[0].length;let o='';rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!=='.')o+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${PAL[c]}"/>`}));return `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${o}</svg>`};
+const RED=`
+...rRRr...
+..RRRRRR..
+.RRSSSSRR.
+.RRSKSKRR.
+.RRSSSSRR.
+.RRRSSRRR.
+RRRRRRRRRR
+.RRWWWWRRA
+.RRWWWWRRA
+..RRRRRR..
+...S..S...
+...B..B...`;
+const WOLF=`
+..........gg.
+.........gGGg
+g.......gGKGG
+gG.gGGGGGGGGN
+.gGGGGGGGGGG.
+..GGLLLLGGG..
+..G.G...G.G..
+..D.D...D.D..`;
+const HOUSE=`
+.....CC.....
+....CCCC....
+...CCCCCC...
+..CCCCCCCC..
+.CCCCCCCCCC.
+CCCCCCCCCCCC
+.YYYYYYYYYY.
+.YwwYYYYddY.
+.YwwYYYYddY.
+.YYYYYYYddY.`;
+const TREE=`
+...T...
+..TTT..
+.TTtTT.
+..TTT..
+.TTTtT.
+TTtTTTT
+.TTTTT.
+TTTTtTT
+...n...
+...n...`;
+$('red').innerHTML=px(RED);$('wolf').innerHTML=px(WOLF);$('house').innerHTML=px(HOUSE);
+$('trees').innerHTML=Array.from({length:9},(_,i)=>`<span style="--h:${50+((i*37)%40)}px">${px(TREE)}</span>`).join('');
+
+/* sound */
+let snd=true,ac=null;
+const beep=(f,d=.09,t=0)=>{if(!snd)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+d)}catch(e){}};
+const yay=()=>{beep(660);beep(880,.1,.09)},boo=()=>{beep(220,.18)};
+$('snd').onclick=()=>{snd=!snd;$('snd').textContent='Дуу: '+(snd?'асаалттай':'унтраалттай');$('snd').setAttribute('aria-pressed',snd)};
+
+/* state */
+const KEY='rrh-vocab-v1',SKEY='rrh-vocab-set';
+let S=null,view='menu',flipped=false,caught=false;
+let set={dir:'mix',cards:true};
+try{S=JSON.parse(localStorage.getItem(KEY));const s=JSON.parse(localStorage.getItem(SKEY));if(s)set=Object.assign(set,s)}catch(e){}
+if(S&&(!S.order||S.order.some(i=>!W[i])))S=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(SKEY,JSON.stringify(set))}catch(e){}};
+
+function newGame(mode,ids){
+  S={mode,dir:set.dir,cards:set.cards,order:shuffle(ids?ids.slice():W.map((_,i)=>i)),pos:0,review:[],got:{},score:0,ok:0,bad:0,streak:0,best:0,wolf:4,miss:{},phase:'cards',batch:[],bi:0,qs:[],qi:0,cur:null};
+  makeBatch();view='game';save();render();
+}
+function makeBatch(){
+  const nw=S.order.slice(S.pos,S.pos+5);S.pos+=nw.length;
+  const rv=S.review.filter(i=>!nw.includes(i)).slice(0,3);
+  S.batch=[...nw.map(i=>({i,r:0})),...rv.map(i=>({i,r:1}))];
+  S.bi=0;S.qs=shuffle(S.batch.map(b=>b.i));S.qi=0;S.cur=null;flipped=false;
+  S.phase=!S.batch.length?'end':(S.cards?'cards':'quiz');
+}
+function nextQ(){
+  S.qi++;S.cur=null;caught=false;
+  if(S.qi>=S.qs.length){if(S.pos>=S.order.length&&!S.review.length)S.phase='end';else makeBatch()}
+  save();render();
+}
+function makeQ(){
+  const i=S.qs[S.qi],w=W[i];
+  if(S.mode==='mc'){
+    const dir=S.dir==='mix'?(Math.random()<.5?'ko':'mn'):S.dir;
+    const verb=w.k.endsWith('다');
+    let pool=W.map((_,j)=>j).filter(j=>j!==i&&W[j].m!==w.m&&norm(W[j].k)!==norm(w.k));
+    const same=shuffle(pool.filter(j=>W[j].k.endsWith('다')===verb)),other=shuffle(pool.filter(j=>!same.includes(j)));
+    const picks=[];for(const j of [...same.slice(0,6),...other]){if(picks.length>=3)break;if(picks.every(p=>W[p].m!==W[j].m&&W[p].k!==W[j].k))picks.push(j)}
+    S.cur={t:'mc',i,dir,opts:shuffle([i,...picks]),pick:null};
+  }else{
+    const chars=[...w.k],sy=chars.map((c,x)=>isSyl(c)?x:-1).filter(x=>x>=0);
+    const hide=Math.max(1,Math.ceil(sy.length*.6));
+    S.cur={t:'fill',i,mask:shuffle(sy.slice()).slice(0,hide),hints:0,val:''};
+  }
+}
+function grade(ok){
+  const q=S.cur;q.done=true;q.ok=ok;
+  if(ok){S.ok++;S.streak++;S.best=Math.max(S.best,S.streak);S.score+=Math.max(2,10+Math.min(S.streak,10)*2-(q.hints||0)*3);
+    if(S.streak%3===0&&S.wolf<6)S.wolf++;S.review=S.review.filter(x=>x!==q.i);S.got[q.i]=1;yay();
+    $('red').classList.remove('hop');void $('red').offsetWidth;$('red').classList.add('hop');
+  }else{S.bad++;S.streak=0;S.miss[q.i]=(S.miss[q.i]||0)+1;S.review=S.review.filter(x=>x!==q.i);S.review.push(q.i);S.wolf--;boo();
+    if(S.wolf<=0){caught=true;S.wolf=4}
+    $('wolf').classList.remove('lunge');void $('wolf').offsetWidth;$('wolf').classList.add('lunge');
+  }
+  save();render();
+}
+
+/* scene */
+function scene(){
+  const tot=S?S.order.length:N,d=S?Object.keys(S.got||{}).length:0,p=tot?d/tot:0;
+  const W0=$('strip').clientWidth,houseW=80,span=Math.max(60,W0-houseW-60);
+  const rx=78+p*Math.max(0,span-64);$('red').style.left=rx+'px';
+  const wd=S?S.wolf:4;$('wolf').style.left=Math.max(-50,rx-30-wd*16)+'px';
+  $('hDone').textContent=d;$('hTot').textContent=tot;$('hScore').textContent=S?S.score:0;$('hStreak').textContent=S?S.streak:0;$('hApple').textContent=S?S.ok:0;
+  $('hBar').style.width=(p*100)+'%';
+}
+const ro=new ResizeObserver(scene);ro.observe($('strip'));
+
+/* views */
+const modeName=m=>m==='mc'?'Флэшкарт × Сонгох тест':'Флэшкарт × Үг нөхөх';
+function menu(){
+  const seg=(k,vals)=>vals.map(([v,l])=>`<button data-set="${k}" data-v="${v}" aria-pressed="${String(set[k])===String(v)}">${l}</button>`).join('');
+  const has=S&&S.phase!=='end';
+  return `<h2>Тоглоомоо сонго</h2><p class="lead">Бүх ${N} үг санамсаргүй дарааллаар ирнэ. 5 үгийг флэшкартаар харж, дараа нь тэр 5-аа шалгана. Алдсан үг дараагийн багцад дахин гарна.</p>
+  ${has?`<div class="cont"><span><b>${esc(modeName(S.mode))}</b> · ${Object.keys(S.got||{}).length}/${S.order.length} үг · ${S.score} оноо</span><button class="btn" data-act="resume">Үргэлжлүүлэх</button></div>`:''}
+  <div class="modes" style="margin-top:18px">
+   <button class="mode" data-act="start" data-mode="fill"><span class="t">Флэшкарт × Үг нөхөх</span><span class="d">Монгол утгыг нь хараад далдлагдсан үеийг нөхөж солонгосоор бичнэ. Далд үе бүрт эхний гийгүүлэгч нь сэжүүр болж харагдана.</span><span class="x">할머니 → ㅎ머ㄴ</span></button>
+   <button class="mode" data-act="start" data-mode="mc"><span class="t">Флэшкарт × Сонгох тест</span><span class="d">4 хариултаас зөвийг нь сонгоно. Төстэй үгс хоорондоо холилдож ирнэ.</span><span class="x">숲 → ой · тосгон · гэр · мод</span></button>
+  </div>
+  <div class="opts">
+   <fieldset><legend>Сонгох тестийн чиглэл</legend><div class="seg">${seg('dir',[['ko','Солонгос → Монгол'],['mn','Монгол → Солонгос'],['mix','Холимог']])}</div></fieldset>
+   <fieldset><legend>Флэшкарт</legend><div class="seg">${seg('cards',[['true','Харуулах'],['false','Шууд шалгах']])}</div></fieldset>
+  </div>
+  ${has?'<p class="hint">Шинээр эхлүүлбэл одоогийн явц устана.</p>':''}`;
+}
+function cards(){
+  const b=S.batch[S.bi],w=W[b.i],last=S.bi===S.batch.length-1;
+  return `<div class="top"><span>Флэшкарт ${S.bi+1}/${S.batch.length} ${b.r?'<span class="tag">Давтах</span>':''}</span><span>№${w.n}</span></div>
+  <button class="flip ${flipped?'on':''}" data-act="flip" aria-label="Карт эргүүлэх"><div class="inner">
+   <div class="face"><div class="big ko">${esc(w.k)}</div><div class="hint">Дарж эргүүл · Space</div></div>
+   <div class="face back"><div class="mn">${esc(w.m)}</div>${w.b?`<div class="brk ko">${esc(w.b)}</div>`:''}<div class="ko" style="font-size:24px">${esc(w.k)}</div></div>
+  </div></button>
+  <div class="row"><button class="btn2" data-act="prev" ${S.bi?'':'disabled'}>← Өмнөх</button><button class="btn" data-act="next">${last?'Шалгалт эхлэх!':'Дараах →'}</button></div>
+  <p class="kbd">Товч: Space эргүүлэх · ← → шилжих</p>`;
+}
+function feedback(q){
+  const w=W[q.i];
+  const others=W.filter(x=>x!==w&&x.m===w.m).map(x=>x.k);
+  return `<div class="fb ${q.ok?'good':'bad'}">${q.ok?['Гоё!','Зөв!','Яг тийм!','Супер!'][Math.random()*4|0]+(S.streak>=3?` · ${S.streak} цуврал`:''):'Өө, буруу байна. Энэ үг дахин гарна.'}
+   <div class="ans"><span class="ko">${esc(w.k)}</span> — ${esc(w.m)}${w.b?` <span class="brk">· ${esc(w.b)}</span>`:''}${others.length?`<br><span class="brk">Ижил утгатай: <span class="ko">${others.map(esc).join(', ')}</span></span>`:''}</div></div>
+  ${caught?'<div class="wolfmsg">Чоно гүйцэж ирлээ! Анчин ирж аварлаа. Чоно буцаад холдлоо, дараагийн үгэнд анхаараарай.</div>':''}
+  <div class="row"><button class="btn" data-act="nextq" id="nx">Дараах → <span style="opacity:.7;font-weight:700">(Enter)</span></button></div>`;
+}
+function quiz(){
+  if(!S.cur)makeQ();
+  const q=S.cur,w=W[q.i];
+  const head=`<div class="top"><span>Шалгалт ${S.qi+1}/${S.qs.length}</span><span>Үлдсэн шинэ үг: ${S.order.length-S.pos} · Давтах: ${S.review.length}</span></div>`;
+  if(q.t==='mc'){
+    const ko=q.dir==='ko';
+    const opts=q.opts.map((j,x)=>{let c='';if(q.done){if(j===q.i)c='good';else if(j===q.pick)c='bad'}
+      return `<button class="${ko?'':'ko'} ${c}" data-act="pick" data-j="${j}" ${q.done?'disabled':''}><span class="k">${x+1}</span><span>${esc(ko?W[j].m:W[j].k)}</span></button>`}).join('');
+    return head+`<div class="q"><div class="lab">${ko?'Энэ үгийн утга аль вэ?':'Солонгосоор аль нь вэ?'}</div><div class="${ko?'big ko':'mn'}">${esc(ko?w.k:w.m)}</div></div><div class="ch">${opts}</div>${q.done?feedback(q):'<p class="kbd">Товч: 1–4</p>'}`;
+  }
+  const tiles=[...w.k.matchAll(/[가-힣]|[^가-힣]+/g)].map(m=>{
+    const c=m[0],x=m.index;
+    if(!isSyl(c))return c.trim()?`<span class="tl p ${/[ㄱ-ㆎ]/.test(c)?'ko':''}">${esc(c.trim())}</span>`:'<span class="tl p">&nbsp;</span>';
+    const hid=q.mask.includes(x)&&!q.done;
+    return `<span class="tl ko ${hid?'h':''}">${hid?cho(c):esc(c)}</span>`}).join('');
+  return head+`<div class="q"><div class="lab">Утгыг нь хараад үгийг нөхөж бич</div><div class="mn">${esc(w.m)}</div>${w.b&&q.hints>0?`<div class="brk ko">${esc(w.b)}</div>`:''}<div class="tiles" aria-label="Сэжүүр">${tiles}</div></div>
+  ${q.done?`<div class="fill"><input class="ko" value="${esc(q.val)}" disabled aria-label="Таны хариулт"></div>`+feedback(q):`
+  <form class="fill" id="ff"><input id="inp" class="ko" lang="ko" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="여기에 쓰세요" aria-label="Солонгос үг" value="${esc(q.val)}"><button class="btn" type="submit">Шалгах</button></form>
+  <div class="row"><button class="btn2" data-act="hint" ${q.mask.length<=1?'disabled':''}>Сэжүүр (−3 оноо)</button><button class="btn2" data-act="giveup">Мэдэхгүй</button></div>
+  <p class="kbd">Бүтэн үгээ бичнэ. Хоосон зай хамаагүй.</p>`}`;
+}
+function end(){
+  const miss=Object.entries(S.miss).sort((a,b)=>b[1]-a[1]).map(([i,c])=>[+i,c]);
+  const acc=S.ok+S.bad?Math.round(S.ok/(S.ok+S.bad)*100):0;
+  return `<h2>Эмээгийнхдээ хүрлээ!</h2><p class="lead">${esc(modeName(S.mode))} · ${S.order.length} үгийг бүгдийг нь зөв хариулж дуусгалаа.</p>
+  <div class="stats"><div>Оноо<b>${S.score}</b></div><div>Нарийвчлал<b>${acc}%</b></div><div>Хамгийн урт цуврал<b>${S.best}</b></div><div>Алдаа<b>${S.bad}</b></div></div>
+  ${miss.length?`<h3 style="margin:18px 0 0">Хэцүү байсан үгс (${miss.length})</h3><ul class="miss">${miss.slice(0,40).map(([i,c])=>`<li><span class="ko">${esc(W[i].k)}</span><small>${esc(W[i].m)} · ${c}×</small></li>`).join('')}</ul>`:'<p>Нэг ч алдаагүй! Гайхалтай.</p>'}
+  <div class="row">${miss.length?`<button class="btn" data-act="hard">Хэцүү үгсээ дахин тоглох</button>`:''}<button class="btn2" data-act="again">Бүх үгээр дахин</button><button class="btn2" data-act="menu">Цэс</button></div>`;
+}
+function render(){
+  const p=$('panel');
+  p.innerHTML=view==='menu'||!S?menu():S.phase==='cards'?cards():S.phase==='quiz'?quiz():end();
+  scene();
+  const inp=$('inp');if(inp){inp.focus();inp.oninput=()=>{S.cur.val=inp.value}}
+  const ff=$('ff');if(ff)ff.onsubmit=e=>{e.preventDefault();setTimeout(()=>{if(!S.cur||S.cur.done)return;const v=norm(inp.value);if(!v){inp.focus();return}S.cur.val=inp.value;grade(accept(S.cur.i).has(v))},0)};
+  const nx=$('nx');if(nx)nx.focus({preventScroll:true});
+}
+
+$('panel').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act],[data-set]');if(!b||b.disabled)return;
+  if(b.dataset.set){const k=b.dataset.set,v=b.dataset.v;set[k]=k==='cards'?v==='true':v;save();render();return}
+  const a=b.dataset.act;
+  if(a==='start')newGame(b.dataset.mode);
+  else if(a==='resume'){view='game';render()}
+  else if(a==='flip'){flipped=!flipped;b.classList.toggle('on',flipped);beep(520,.05)}
+  else if(a==='prev'){S.bi--;flipped=false;render()}
+  else if(a==='next'){if(S.bi<S.batch.length-1){S.bi++;flipped=false}else{S.phase='quiz';S.cur=null}save();render()}
+  else if(a==='pick'){S.cur.pick=+b.dataset.j;grade(+b.dataset.j===S.cur.i)}
+  else if(a==='hint'){const q=S.cur;if(q.mask.length>1){q.mask.splice(Math.random()*q.mask.length|0,1);q.hints++;save();render()}}
+  else if(a==='giveup'){S.cur.val='';grade(false)}
+  else if(a==='nextq')nextQ();
+  else if(a==='hard')newGame(S.mode,Object.keys(S.miss).map(Number));
+  else if(a==='again')newGame(S.mode);
+  else if(a==='menu'){view='menu';render()}
+});
+$('menuBtn').onclick=()=>{view='menu';render()};
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||view==='menu'||!S)return;
+  if(S.phase==='cards'){
+    if(e.key===' '&&e.target.dataset.act!=='flip'){e.preventDefault();flipped=!flipped;const f=document.querySelector('.flip');if(f)f.classList.toggle('on',flipped)}
+    else if(e.key==='ArrowRight'){e.preventDefault();document.querySelector('[data-act=next]').click()}
+    else if(e.key==='ArrowLeft'&&S.bi){S.bi--;flipped=false;render()}
+  }else if(S.phase==='quiz'&&S.cur){
+    if(S.cur.done&&e.key==='Enter'&&e.target.id!=='nx'){e.preventDefault();nextQ()}
+    else if(S.cur.t==='mc'&&!S.cur.done&&/^[1-4]$/.test(e.key)){const j=S.cur.opts[+e.key-1];if(j!=null){S.cur.pick=j;grade(j===S.cur.i)}}
+  }
+});
+if(S&&S.phase!=='end')view='game';
+render();
+}
+</script>
+</body>
+</html>
